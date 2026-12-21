@@ -99,6 +99,9 @@
   #rotate .ph { width: 34px; height: 58px; border: 3px solid var(--gold); border-radius: 7px; animation: turn 2.2s ease-in-out infinite; }
   @keyframes turn { 0%, 25% { transform: rotate(-90deg); } 55%, 100% { transform: rotate(0deg); } }
   @media (orientation: landscape) and (pointer: coarse) and (max-height: 600px) { #rotate { display: flex; } }
+  #quit { position: fixed; z-index: 7; left: 14px; top: calc(env(safe-area-inset-top) + 12px); display: none; border: 1px solid rgba(205,184,129,.4); border-radius: 4px;
+    background: rgba(32,18,15,.6); color: var(--cream); font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .06em; padding: 8px 14px; }
+  #quit.on { display: block; }
   #toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 20px); transform: translateX(-50%); z-index: 10; white-space: nowrap;
     background: rgba(32,18,15,.85); color: var(--cream); font-size: 14px; padding: 9px 18px; border-radius: 4px; opacity: 0; transition: opacity .3s; pointer-events: none; }
   #toast.on { opacity: 1; }
@@ -146,6 +149,7 @@
     <div class="row"><button class="btn line" id="save">保存</button><button class="btn line" id="retake">撮りなおす</button></div>
   </div>
 </div>
+<button id="quit">終了する</button>
 <div id="toast"></div>
 <div id="rotate"><div class="ph"></div>スマホを縦にしてください</div>
 
@@ -158,13 +162,35 @@ const clock = createSoundClock('../logo-sound_web/logo-sound.m4a', { loop: dur =
 const nowS = () => performance.now() / 1000;
 
 const $ = s => document.querySelector(s);
-const show = id => { for (const el of document.querySelectorAll('.ui')) el.classList.toggle('on', id.includes(el.id)); };
+const show = id => {
+  for (const el of document.querySelectorAll('.ui')) el.classList.toggle('on', id.includes(el.id));
+  // 終了ボタンは カメラを見ている画面にだけ出す（撮影中・撮ったあとは出さない）
+  $('#quit').classList.toggle('on', ['guide', 'ready', 'live'].some(s => id.includes(s)));
+};
 const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1600); };
 
 // ---------- AR ----------
-let mind, renderer, scene, camera, logo, started = false, found = false, played = false;
+let mind, anchor, renderer, scene, camera, logo, started = false, found = false, played = false;
+function frame() {
+  const tm = clock.time(soundTimes(logo.motion.sound).off);
+  if (tm !== null) logo.render(tm, camera, renderer.domElement.height);
+  renderer.render(scene, camera);
+  if (state === 'recording' || wantPhoto) compose();
+}
+function afterStart() {
+  started = true; portrait = innerHeight >= innerWidth;
+  if (found) { state = played ? 'live' : 'ready'; show([state]); }
+  else { state = 'scan'; show(['guide']); $('#band').classList.add('on'); }
+  renderer.setAnimationLoop(frame);
+}
 async function startAR() {
   show(['loading']);
+  // 2回目からは 前に作ったARをそのまま使い カメラだけを入れ直す
+  if (mind) {
+    try { await mind.start(); mind.resize(); afterStart(); }
+    catch (e) { console.error(e); $('#loadmsg').textContent = 'カメラを使えませんでした'; document.querySelector('#loading .spin').style.display = 'none'; }
+    return;
+  }
   try {
     mind = new MindARThree({ container: $('#zoom'), imageTargetSrc: '../kv-target_web/kv-target.mind',
       uiLoading: 'no', uiScanning: 'no', uiError: 'no', filterMinCF: 0.0001, filterBeta: 0.004,
@@ -172,7 +198,7 @@ async function startAR() {
     ({ renderer, scene, camera } = mind);
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     if (zoom > 1) setZoom(zoom, true);
-    const anchor = mind.addAnchor(0);
+    anchor = mind.addAnchor(0);
     if (!logo) {
       logo = await createLogo3D({ renderer, world: 1 });
       // 道具（Macの logo-motion-editor）からの数値を受け取る
@@ -190,15 +216,7 @@ async function startAR() {
       if (state === 'scan' || state === 'live' || state === 'recording') $('#band').classList.add('on');
     };
     await mind.start();
-    started = true; portrait = innerHeight >= innerWidth;
-    if (found) { state = played ? 'live' : 'ready'; show([state]); }
-    else { state = 'scan'; show(['guide']); $('#band').classList.add('on'); }
-    renderer.setAnimationLoop(() => {
-      const tm = clock.time(soundTimes(logo.motion.sound).off);
-      if (tm !== null) logo.render(tm, camera, renderer.domElement.height);
-      renderer.render(scene, camera);
-      if (state === 'recording' || wantPhoto) compose();
-    });
+    afterStart();
   } catch (e) {
     console.error(e);
     $('#loadmsg').textContent = 'カメラを使えませんでした';
@@ -372,6 +390,20 @@ function backToCamera() {
   state = 'live'; show(['live']); if (!found) $('#band').classList.add('on');
   if (pendingRotate) { pendingRotate = false; restartCamera(); }
 }
+// 終了する: カメラと音を止めて はじめの画面に戻る
+$('#quit').addEventListener('click', () => {
+  if (!started || rotating) return;
+  if (state === 'recording') { clearInterval(tick); $('#timer').classList.remove('on'); $('#shutter').classList.remove('rec'); document.querySelector('.modes').style.visibility = ''; if (rec && rec.state !== 'inactive') { rec.onstop = null; rec.stop(); } }
+  clock.stop(); played = false; found = false; started = false; pendingRotate = false;
+  renderer.setAnimationLoop(null);
+  try { mind.stop(); } catch (e) {}
+  // 次に はじめたとき KVを見つけ直せるように 見えていた印を消す
+  anchor.visible = false; anchor.group.visible = false; renderer.clear();
+  logo.render(0, camera, renderer.domElement.height);   // ロゴを出る前の形に戻す
+  setZoom(1, true);
+  state = 'start'; show(['start']); $('#band').classList.remove('on');
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+});
 $('#retake').addEventListener('click', backToCamera);
 $('#back').addEventListener('click', backToCamera);
 </script>
