@@ -23,13 +23,13 @@
   .ui { position: fixed; inset: 0; display: none; z-index: 5; }
   .ui.on { display: block; }
   /* 画面の切り替え: 次の画面はふわっと出て 前の画面はさっと消える */
-  .ui.on, #quit.on, .band.on { animation: uiIn .2s cubic-bezier(.25,.8,.35,1) both; }
-  .ui.out { display: block; animation: uiOut .16s cubic-bezier(.4,0,.6,1) both; }
+  .ui.on, #quit.on, .band.on { animation: uiIn .24s cubic-bezier(.2,.8,.3,1) both; }
+  .ui.out { display: block; animation: uiOut .18s cubic-bezier(.4,0,.6,1) both; }
   .ui.out, .ui.out * { pointer-events: none !important; }
   @keyframes uiIn { from { opacity: 0; } }
   @keyframes uiOut { to { opacity: 0; } }
   /* 撮ったあとの画面は 下からスライドして出て 閉じるときは下へ戻る */
-  #preview.on { animation: slideUp .3s cubic-bezier(.22,1,.36,1) both; }
+  #preview.on { animation: slideUp .34s cubic-bezier(.2,.9,.3,1) both; }
   #preview.out { animation: slideDown .2s cubic-bezier(.4,0,.8,.4) both; }
   @keyframes slideUp { from { transform: translateY(100%); } }
   @keyframes slideDown { to { transform: translateY(100%); } }
@@ -109,10 +109,10 @@
   #shutter.rec .sq { transform: scale(1); opacity: 1; }
   /* 押したボタンが じんわり光る */
   @keyframes glow { 0% { box-shadow: 0 0 0 0 rgba(233,215,166,0); filter: brightness(1); }
-    35% { box-shadow: 0 0 20px 5px rgba(233,215,166,.65); filter: brightness(1.2); } 100% { box-shadow: 0 0 0 0 rgba(233,215,166,0); filter: brightness(1); } }
-  @keyframes glowText { 35% { text-shadow: 0 0 12px rgba(233,215,166,.95); filter: brightness(1.3); } }
-  button.glow { animation: glow .45s cubic-bezier(.25,.8,.35,1) !important; }
-  .modes button.glow { animation: glowText .45s cubic-bezier(.25,.8,.35,1) !important; }
+    50% { box-shadow: 0 0 22px 6px rgba(233,215,166,.7); filter: brightness(1.22); } 100% { box-shadow: 0 0 0 0 rgba(233,215,166,0); filter: brightness(1); } }
+  @keyframes glowText { 50% { text-shadow: 0 0 12px rgba(233,215,166,.95); filter: brightness(1.3); } }
+  button.glow { animation: glow .62s ease-in-out !important; }
+  .modes button.glow { animation: glowText .62s ease-in-out !important; }
   #timer { position: absolute; top: var(--bc); left: 50%; transform: translate(-50%, -50%); display: none;
     background: rgba(32,18,15,.6); padding: 6px 14px; border-radius: 4px; font-size: 15px; font-weight: 700; letter-spacing: .06em; }
   #timer.on { display: flex; align-items: center; gap: 8px; }
@@ -206,7 +206,7 @@ const show = id => {
   for (const el of document.querySelectorAll('.ui')) {
     const on = id.includes(el.id), was = el.classList.contains('on');
     if (on && !was) { clearTimeout(el._out); el.classList.remove('out'); el.classList.add('on'); }
-    else if (!on && was) { el.classList.remove('on'); el.classList.add('out'); clearTimeout(el._out); el._out = setTimeout(() => el.classList.remove('out'), el.id === 'preview' ? 210 : 170); }
+    else if (!on && was) { el.classList.remove('on'); el.classList.add('out'); clearTimeout(el._out); el._out = setTimeout(() => el.classList.remove('out'), el.id === 'preview' ? 210 : 190); }
   }
   // 終了ボタンは カメラを見ている画面と撮ったあとの画面に出す（撮影中は出さない）
   $('#quit').classList.toggle('on', ['guide', 'ready', 'live', 'preview'].some(s => id.includes(s)));
@@ -269,13 +269,13 @@ async function startAR() {
 }
 let state = 'start';
 // ボタンを押すと じんわり光る。画面が変わるボタンは 光ってから GLOW ミリ秒あとに変わる
-const GLOW = 170;
+const GLOW = 300;
 let pressedAt = -1e9, busy = false;
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   pressedAt = performance.now();
   b.classList.remove('glow'); void b.offsetWidth; b.classList.add('glow');
-  clearTimeout(b._glow); b._glow = setTimeout(() => b.classList.remove('glow'), 500);
+  clearTimeout(b._glow); b._glow = setTimeout(() => b.classList.remove('glow'), 680);
 }, true);
 const later = fn => { if (busy) return; busy = true; setTimeout(() => { busy = false; fn(); }, GLOW); };
 $('#go').addEventListener('click', () => {
