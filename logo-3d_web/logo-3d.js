@@ -779,7 +779,7 @@ export function createSoundClock(src, { loop } = {}) {
   const ctx = new AC();
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // iPhoneのマナーモードでも鳴らす
   const gain = ctx.createGain(); gain.connect(ctx.destination);
-  let buffer = null, node = null, t0 = null, muted = false;
+  let buffer = null, node = null, t0 = null, muted = false, volume = 1;
   const ready = fetch(src).then(r => r.arrayBuffer())
     .then(b => new Promise((ok, ng) => ctx.decodeAudioData(b, ok, ng))).then(b => { buffer = b; }).catch(() => {});
   let lag = 0, looped = null, loopKey = '';
@@ -824,7 +824,10 @@ export function createSoundClock(src, { loop } = {}) {
     async restart() { await ctx.resume().catch(() => {}); await ready; play(); t0 = ctx.currentTime; },
     // 音を止めて 時計を始める前に戻す
     stop() { if (node) { try { node.stop(); } catch (e) {} node.disconnect(); node = null; } t0 = null; },
-    setMuted(m) { muted = m; gain.gain.value = m ? 0 : 1; },
+    setMuted(m) { muted = m; gain.gain.value = m ? 0 : volume; },
+    // 音の大きさ 0〜1（ミュート中は 解除したときの大きさとして覚えておく）
+    get volume() { return volume; },
+    setVolume(v) { volume = Math.min(1, Math.max(0, v)); gain.gain.value = muted ? 0 : volume; },
     // 動きの時間（秒）。offset: 音の何秒目を動きの0秒にするか。まだ始めていなければ null
     time(offset = 0) {
       if (t0 === null) return null;

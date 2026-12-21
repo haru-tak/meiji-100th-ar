@@ -12,7 +12,9 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff; touch-action: none;
     font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   /* 撮影枠は3:4（普段のカメラの写真と同じ）。画面に見えている範囲がそのまま写真になる */
-  :root { --fh: 133.333vw; --ft: max(calc(env(safe-area-inset-top) + 10px), calc((100dvh - var(--fh) - 160px) / 2)); }
+  /* iPhoneのカメラと同じく 上に黒い帯を置き その下に撮影枠を置く。帯の真ん中を --bc とする */
+  :root { --fh: 133.333vw; --ft: max(52px, min(calc(env(safe-area-inset-top) + 60px), calc(100dvh - var(--fh) - 150px)));
+    --bc: calc((env(safe-area-inset-top) + var(--ft)) / 2); }
   #ar { position: fixed; left: 0; top: var(--ft); width: 100vw; height: var(--fh); overflow: hidden; background: #000; touch-action: none; }
   /* 拡大: カメラの映像とロゴを一緒に大きくする */
   #zoom { position: absolute; inset: 0; transform-origin: 50% 50%; }
@@ -70,6 +72,18 @@
   .icon { width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgba(32,18,15,.55); padding: 11px; box-sizing: border-box; }
   .icon svg { width: 100%; height: 100%; fill: none; stroke: var(--cream); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .icon .fill { fill: var(--cream); }
+  .vol { position: relative; }
+  #volpanel { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); width: 48px; padding: 14px 0 6px; box-sizing: border-box;
+    border-radius: 24px; background: rgba(32,18,15,.72); display: none; flex-direction: column; align-items: center; gap: 8px; touch-action: none; }
+  #volpanel.on { display: flex; }
+  #volslider { position: relative; width: 36px; height: 132px; }
+  #volslider .track { position: absolute; left: 50%; top: 8px; bottom: 8px; width: 4px; transform: translateX(-50%); border-radius: 2px; background: rgba(250,233,209,.3); overflow: hidden; }
+  #volslider .fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--gold); }
+  #volslider .knob { position: absolute; left: 50%; width: 16px; height: 16px; margin: 0 0 -8px -8px; border-radius: 50%; background: var(--cream); box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+  #volmute { width: 36px; height: 36px; padding: 8px; background: none; }
+  #volmute .off, #mute .off { display: none; }
+  #volmute.muted .off { display: inline; }
+  #volmute.muted .on { display: none; }
   #mute .off { display: none; }
   #mute.muted .off { display: inline; }
   #mute.muted .on { display: none; }
@@ -77,7 +91,7 @@
   #shutter::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: #fff; transition: all .2s; }
   #shutter.video::after { background: #e3342f; }
   #shutter.rec::after { inset: 20px; border-radius: 4px; background: #e3342f; }
-  #timer { position: absolute; top: calc(env(safe-area-inset-top) + 16px); left: 50%; transform: translateX(-50%); display: none;
+  #timer { position: absolute; top: var(--bc); left: 50%; transform: translate(-50%, -50%); display: none;
     background: rgba(32,18,15,.6); padding: 6px 14px; border-radius: 4px; font-size: 15px; font-weight: 700; letter-spacing: .06em; }
   #timer.on { display: flex; align-items: center; gap: 8px; }
   #timer i { width: 9px; height: 9px; border-radius: 50%; background: #e3342f; animation: blink 1s steps(2) infinite; }
@@ -87,7 +101,6 @@
   @keyframes flash { from { opacity: .95; } to { opacity: 0; } }
 
   #preview { background: var(--choco); }
-  #back { position: absolute; z-index: 2; left: 14px; top: calc(env(safe-area-inset-top) + 12px); }
   #preview .media { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 64px); bottom: 220px; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
   #preview .media img, #preview .media video { max-width: 100%; max-height: 100%; border: 2px solid var(--gold); border-radius: 4px; }
   #preview .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--cream); border-radius: 4px 4px 0 0;
@@ -99,7 +112,7 @@
   #rotate .ph { width: 34px; height: 58px; border: 3px solid var(--gold); border-radius: 7px; animation: turn 2.2s ease-in-out infinite; }
   @keyframes turn { 0%, 25% { transform: rotate(-90deg); } 55%, 100% { transform: rotate(0deg); } }
   @media (orientation: landscape) and (pointer: coarse) and (max-height: 600px) { #rotate { display: flex; } }
-  #quit { position: fixed; z-index: 7; left: 14px; top: calc(env(safe-area-inset-top) + 12px); display: none; border: 1px solid rgba(205,184,129,.4); border-radius: 4px;
+  #quit { position: fixed; z-index: 7; left: 14px; top: var(--bc); transform: translateY(-50%); display: none; border: 1px solid rgba(205,184,129,.4); border-radius: 4px;
     background: rgba(32,18,15,.6); color: var(--cream); font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .06em; padding: 8px 14px; }
   #quit.on { display: block; }
   #toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 20px); transform: translateX(-50%); z-index: 10; white-space: nowrap;
@@ -135,14 +148,19 @@
     <div class="ctl">
       <button id="again" class="icon" aria-label="もう一度"><svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" /><path d="M4 3.5v4h4" /></svg></button>
       <button id="shutter" aria-label="撮影"></button>
-      <button id="mute" class="icon" aria-label="音を消す"><svg viewBox="0 0 24 24"><path class="fill" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /><path class="off" d="M16 9.5l5 5M21 9.5l-5 5" /></svg></button>
+      <div class="vol">
+        <div id="volpanel">
+          <div id="volslider" role="slider" aria-label="音量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div class="track"><div class="fill"></div></div><div class="knob"></div></div>
+          <button id="volmute" class="icon" aria-label="音を消す"><svg viewBox="0 0 24 24"><path class="fill" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /><path class="off" d="M16 9.5l5 5M21 9.5l-5 5" /></svg></button>
+        </div>
+        <button id="mute" class="icon" aria-label="音量"><svg viewBox="0 0 24 24"><path class="fill" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /><path class="off" d="M16 9.5l5 5M21 9.5l-5 5" /></svg></button>
+      </div>
     </div>
   </div>
 </div>
 <div id="flash"></div>
 
 <div id="preview" class="ui">
-  <button id="back" class="icon" aria-label="戻る"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button>
   <div class="media" id="media"></div>
   <div class="sheet">
     <button class="btn gold" id="share">シェアする<span class="arw"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.2 V8.6 M4.2 4 L7 1.2 L9.8 4 M4.6 6 H3 V12.8 H11 V6 H9.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
@@ -164,8 +182,8 @@ const nowS = () => performance.now() / 1000;
 const $ = s => document.querySelector(s);
 const show = id => {
   for (const el of document.querySelectorAll('.ui')) el.classList.toggle('on', id.includes(el.id));
-  // 終了ボタンは カメラを見ている画面にだけ出す（撮影中・撮ったあとは出さない）
-  $('#quit').classList.toggle('on', ['guide', 'ready', 'live'].some(s => id.includes(s)));
+  // 終了ボタンは カメラを見ている画面と撮ったあとの画面に出す（撮影中は出さない）
+  $('#quit').classList.toggle('on', ['guide', 'ready', 'live', 'preview'].some(s => id.includes(s)));
 };
 const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1600); };
 
@@ -327,11 +345,33 @@ $('#play').addEventListener('click', () => {
   state = 'live'; show(['live']); if (!found) $('#band').classList.add('on');
 });
 $('#again').addEventListener('click', () => { if (played) clock.restart(); });
-$('#mute').addEventListener('click', () => {
+// 音量: スピーカーを押すと 音量のつまみが出る。つまみの下のスピーカーで ミュートを切り替える
+let volTimer = null;
+function showVol() {
+  const v = clock.volume, silent = clock.muted || v === 0;
+  $('#volslider .fill').style.height = v * 100 + '%';
+  $('#volslider .knob').style.bottom = `calc(8px + (100% - 16px) * ${v})`;
+  $('#volslider').setAttribute('aria-valuenow', Math.round(v * 100));
+  $('#mute').classList.toggle('muted', silent);
+  $('#volmute').classList.toggle('muted', clock.muted);
+  $('#volmute').setAttribute('aria-label', clock.muted ? '音を出す' : '音を消す');
+}
+const closeVolLater = () => { clearTimeout(volTimer); volTimer = setTimeout(() => $('#volpanel').classList.remove('on'), 4000); };
+$('#mute').addEventListener('click', () => { $('#volpanel').classList.toggle('on'); showVol(); closeVolLater(); });
+$('#volmute').addEventListener('click', () => {
   clock.setMuted(!clock.muted);
-  $('#mute').classList.toggle('muted', clock.muted);
-  $('#mute').setAttribute('aria-label', clock.muted ? '音を出す' : '音を消す');
+  if (!clock.muted && clock.volume === 0) clock.setVolume(.5);
+  showVol(); closeVolLater();
 });
+const volAt = e => { const r = $('#volslider').getBoundingClientRect(); return (r.bottom - 8 - e.clientY) / (r.height - 16); };
+$('#volslider').addEventListener('pointerdown', e => {
+  const el = $('#volslider'); el.setPointerCapture(e.pointerId); clearTimeout(volTimer);
+  const set = ev => { clock.setVolume(volAt(ev)); if (clock.muted && clock.volume > 0) clock.setMuted(false); showVol(); };
+  set(e);
+  const move = ev => set(ev), up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); closeVolLater(); };
+  el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+});
+addEventListener('pointerdown', e => { if (!e.target.closest('.vol')) $('#volpanel').classList.remove('on'); });
 $('#shutter').addEventListener('click', () => {
   if (state === 'recording') return stopRec();
   if (state !== 'live') return;
@@ -394,6 +434,7 @@ function backToCamera() {
 $('#quit').addEventListener('click', () => {
   if (!started || rotating) return;
   if (state === 'recording') { clearInterval(tick); $('#timer').classList.remove('on'); $('#shutter').classList.remove('rec'); document.querySelector('.modes').style.visibility = ''; if (rec && rec.state !== 'inactive') { rec.onstop = null; rec.stop(); } }
+  if (shot) { URL.revokeObjectURL(shot.url); shot = null; } $('#media').innerHTML = '';
   clock.stop(); played = false; found = false; started = false; pendingRotate = false;
   renderer.setAnimationLoop(null);
   try { mind.stop(); } catch (e) {}
@@ -405,7 +446,6 @@ $('#quit').addEventListener('click', () => {
   if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
 });
 $('#retake').addEventListener('click', backToCamera);
-$('#back').addEventListener('click', backToCamera);
 </script>
 </body>
 </html>
