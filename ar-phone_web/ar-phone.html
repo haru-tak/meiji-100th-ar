@@ -23,14 +23,14 @@
   .ui { position: fixed; inset: 0; display: none; z-index: 5; }
   .ui.on { display: block; }
   /* 画面の切り替え: 次の画面はふわっと出て 前の画面はさっと消える */
-  .ui.on, #quit.on, .band.on { animation: uiIn .24s cubic-bezier(.2,.8,.3,1) both; }
-  .ui.out { display: block; animation: uiOut .18s cubic-bezier(.4,0,.6,1) both; }
+  .ui.on, #quit.on, .band.on { animation: uiIn .34s cubic-bezier(.2,.8,.3,1) both; }
+  .ui.out { display: block; animation: uiOut .24s cubic-bezier(.4,0,.6,1) both; }
   .ui.out, .ui.out * { pointer-events: none !important; }
   @keyframes uiIn { from { opacity: 0; } }
   @keyframes uiOut { to { opacity: 0; } }
   /* 撮ったあとの画面は 下からスライドして出て 閉じるときは下へ戻る */
-  #preview.on { animation: slideUp .34s cubic-bezier(.2,.9,.3,1) both; }
-  #preview.out { animation: slideDown .2s cubic-bezier(.4,0,.8,.4) both; }
+  #preview.on { animation: slideUp .44s cubic-bezier(.2,.9,.3,1) both; }
+  #preview.out { animation: slideDown .26s cubic-bezier(.4,0,.8,.4) both; }
   @keyframes slideUp { from { transform: translateY(100%); } }
   @keyframes slideDown { to { transform: translateY(100%); } }
 
@@ -206,7 +206,7 @@ const show = id => {
   for (const el of document.querySelectorAll('.ui')) {
     const on = id.includes(el.id), was = el.classList.contains('on');
     if (on && !was) { clearTimeout(el._out); el.classList.remove('out'); el.classList.add('on'); }
-    else if (!on && was) { el.classList.remove('on'); el.classList.add('out'); clearTimeout(el._out); el._out = setTimeout(() => el.classList.remove('out'), el.id === 'preview' ? 210 : 190); }
+    else if (!on && was) { el.classList.remove('on'); el.classList.add('out'); clearTimeout(el._out); el._out = setTimeout(() => el.classList.remove('out'), el.id === 'preview' ? 270 : 250); }
   }
   // 終了ボタンは カメラを見ている画面と撮ったあとの画面に出す（撮影中は出さない）
   $('#quit').classList.toggle('on', ['guide', 'ready', 'live', 'preview'].some(s => id.includes(s)));
