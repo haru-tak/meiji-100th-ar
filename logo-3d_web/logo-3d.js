@@ -789,7 +789,9 @@ export function createSoundClock(src, { loop } = {}) {
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // iPhoneのマナーモードでも鳴らす
   const gain = ctx.createGain(); gain.connect(ctx.destination);
   let buffer = null, node = null, t0 = null, muted = false, volume = 1;
-  const ready = fetch(src).then(r => r.arrayBuffer())
+  // ローディング画面で先に読み込んでいれば それを使う（同じ音を2回ダウンロードしない）
+  const pre = globalThis.__preload && globalThis.__preload[new URL(src, location.href).href];
+  const ready = (pre || fetch(src).then(r => r.arrayBuffer())).then(b => b.slice(0))
     .then(b => new Promise((ok, ng) => ctx.decodeAudioData(b, ok, ng))).then(b => { buffer = b; }).catch(() => {});
   let lag = 0, looped = null, loopKey = '';
   // ループ用の音: ループの終わりの xfade 秒で 戻り先の直前の音へ少しずつ切り替える（戻った瞬間に 響きが途切れたり急に現れたりしない）

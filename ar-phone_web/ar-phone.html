@@ -44,14 +44,26 @@
   .line { background: transparent; color: var(--brown); box-shadow: inset 0 0 0 1px rgba(109,35,15,.45); }
 
   #start { background: radial-gradient(ellipse at 50% 45%, #4a0a06 0%, var(--deep) 35%, var(--choco) 75%); }
-  #start .box { position: absolute; inset: max(28px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom));
+  #start .box, #boot .box { position: absolute; inset: max(28px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom));
     border: 1px solid rgba(205,184,129,.55); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; }
-  #start .box::before, #start .box::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); width: 70%; height: 3px;
+  #start .box::before, #start .box::after, #boot .box::before, #boot .box::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); width: 70%; height: 3px;
     background: linear-gradient(90deg, transparent, var(--gold), transparent); }
-  #start .box::before { top: 18px; } #start .box::after { bottom: 18px; }
+  #start .box::before, #boot .box::before { top: 18px; } #start .box::after, #boot .box::after { bottom: 18px; }
   #start h1 { margin: 0; font-size: 20px; font-weight: 700; color: var(--cream); letter-spacing: .08em; line-height: 1.7; }
   #start .date { font-family: "Zen Old Mincho", serif; color: var(--gold); font-size: 22px; letter-spacing: .04em; }
   #start .date small { font-size: 13px; }
+
+  /* ローディング画面: はじめの画面と同じ枠の中で 金の線が伸びる */
+  #boot { background: radial-gradient(ellipse at 50% 45%, #4a0a06 0%, var(--deep) 35%, var(--choco) 75%); }
+  #boot.on { animation: none; }
+  #boot .center { gap: 16px; }
+  #boot .bar { position: relative; width: 168px; height: 2px; background: rgba(205,184,129,.22); overflow: hidden; border-radius: 1px; }
+  #boot .fill { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0);
+    background: linear-gradient(90deg, #8a6a3c, #e9d7a6 60%, #cdb881); }
+  #boot .bar::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40px; left: -40px;
+    background: linear-gradient(90deg, transparent, rgba(255,246,220,.9), transparent); animation: sheen 1.6s ease-in-out infinite; }
+  @keyframes sheen { to { left: 100%; } }
+  #boot .pct { font-family: "Zen Old Mincho", serif; color: var(--gold); font-size: 15px; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
 
   #loading { background: rgba(32,18,15,.92); }
   .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: var(--cream); font-size: 14px; text-align: center; }
@@ -149,7 +161,41 @@
 <body>
 <div id="ar"><div id="zoom"></div></div>
 
-<div id="start" class="ui on"><div class="box">
+<div id="boot" class="ui on"><div class="box"><div class="center"><div class="bar"><div class="fill"></div></div><div class="pct">0%</div></div></div></div>
+<script>
+// ローディング: QRから開いてすぐに出す。体験で使う大きなファイルを先に読み込んでおく
+(() => {
+  const files = [['../kv-target_web/kv-target.mind', 452489], ['../logo-sound_web/logo-sound.m4a', 3075370],
+    ['../logo-motion_web/img/logo.png', 1561542], ['../snow_p5/snow.js', 9000], ['https://cdn.jsdelivr.net/npm/p5@1.11.3/lib/p5.min.js', 1050000]];
+  const MOD = 1800000;   // three.js と MindAR（ページの最後のスクリプトが動けば読み込み済み）
+  const pre = window.__preload = {};
+  const got = files.map(() => 0), tot = files.map(f => f[1]);
+  const load = (url, i) => fetch(url).then(async r => {
+    const n = +r.headers.get('content-length'); if (n > 0 && !r.headers.get('content-encoding')) tot[i] = n;
+    if (!r.body || !r.body.getReader) { const b = await r.arrayBuffer(); got[i] = tot[i]; return b; }
+    const rd = r.body.getReader(), parts = []; let len = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); len += value.length; got[i] = Math.min(len, tot[i] * .99); }
+    const out = new Uint8Array(len); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+    got[i] = tot[i]; return out.buffer;
+  }).catch(() => { got[i] = tot[i]; return null; });
+  const jobs = files.map(([u], i) => { const p = load(u, i); if (u.endsWith('.m4a')) pre[new URL(u, location.href).href] = p.then(b => b || fetch(u).then(r => r.arrayBuffer())); return p; });
+  const t0 = performance.now(); let modOk = false, shown = 0, finish;
+  const all = Promise.all([...jobs, document.fonts ? document.fonts.ready : 0, new Promise(r => setTimeout(r, 900))]);
+  const fill = document.querySelector('#boot .fill'), pct = document.querySelector('#boot .pct');
+  (function tick() {
+    const mod = modOk ? MOD : MOD * .92 * (1 - Math.exp(-(performance.now() - t0) / 2500));
+    const target = (got.reduce((a, b) => a + b, 0) + mod) / (tot.reduce((a, b) => a + b, 0) + MOD);
+    shown += (target - shown) * .12; if (target >= 1 && shown > .995) shown = 1;
+    fill.style.transform = `scaleX(${shown})`; pct.textContent = Math.floor(shown * 100) + '%';
+    if (shown >= 1 && finish) { const f = finish; finish = null; setTimeout(f, 220); return; }
+    requestAnimationFrame(tick);
+  })();
+  // ページの最後のスクリプトが呼ぶ。全部そろって 線が伸びきったら はじめの画面を出す
+  window.__bootReady = () => { modOk = true; return all.then(() => new Promise(r => { finish = r; })); };
+})();
+</script>
+
+<div id="start" class="ui"><div class="box">
   <h1>明治ミルクチョコレート<br>100周年展</h1>
   <div class="date">2026.12.23<small>（水）</small> – 12.30<small>（水）</small></div>
   <button class="btn gold" id="go">ARをはじめる<span class="arw"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.6 L10.4 6 L3 10.4 Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></span></button>
@@ -493,6 +539,8 @@ function quitAR() {
   if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
 }
 $('#retake').addEventListener('click', () => later(() => { if (state === 'preview') backToCamera(); }));
+// ローディングが終わったら はじめの画面へ
+window.__bootReady().then(() => show(['start']));
 </script>
 </body>
 </html>
