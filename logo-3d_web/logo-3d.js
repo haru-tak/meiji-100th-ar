@@ -557,8 +557,8 @@ export async function createLogo3D({ renderer, layer = null, world = 1, lights =
     q.renderOrder = k ? 40 : 25; q.frustumCulled = false; group.add(q);
     return q;
   }) : null;
-  const snowAt = new THREE.Vector3();
-  let snowLastT = null, snowLastX = null, snowLastY = null;
+  const snowAt = new THREE.Vector3(), snowBelow = new THREE.Vector3();
+  let snowLastT = null, snowLastX = null, snowLastY = null, snowAng = 0, snowAngT = null;
   function renderSnow(t, camera, heightPx, yc, flash) {
     if (!snow) return;
     const aspect = camera && camera.aspect ? camera.aspect : 1;
@@ -571,12 +571,21 @@ export async function createLogo3D({ renderer, layer = null, world = 1, lights =
       const x = snowAt.x * .5 * Wp, y = -snowAt.y * .5 * heightPx;
       if (snowLastX !== null && Math.abs(x - snowLastX) < heightPx * .25 && Math.abs(y - snowLastY) < heightPx * .25) { panX = x - snowLastX; panY = y - snowLastY; }
       snowLastX = x; snowLastY = y;
+      // 雪の落ちる向き: KVの「下」が画面でどちらを向いているか（スマホを傾けても KVの上から下へ降る）
+      snowBelow.set(0, yc - .1, .012); group.localToWorld(snowBelow); snowBelow.project(camera);
+      const dx = snowBelow.x * .5 * Wp - x, dy = -snowBelow.y * .5 * heightPx - y;
+      if (dx * dx + dy * dy > 1) {
+        const target = Math.atan2(-dx, dy);
+        const k = snowAngT === null || t - snowAngT > .5 || t < snowAngT ? 1 : 1 - Math.exp(-(t - snowAngT) * 10);
+        let d = target - snowAng; d = Math.atan2(Math.sin(d), Math.cos(d));
+        snowAng += d * k; snowAngT = t;
+      }
       snowQuads[0].material.uniforms.uDepth.value = Math.min(.9999, Math.max(-1, snowAt.z));
     }
     let dt = snowLastT === null ? 0 : t - snowLastT; if (dt < 0 || dt > .25) dt = 1 / 60; snowLastT = t;
     const D = M.dust;
     const alpha = Math.min(1, Math.max(0, (t + soundTimes(M.sound).off) / Math.max(.01, D.intro * 1.5))) * opacity;
-    snow.step(dt, { amount: D.snow ?? .8, size: D.snowSize ?? 1, alpha, flash, panX, panY, ph: heightPx });
+    snow.step(dt, { amount: D.snow ?? .8, size: D.snowSize ?? 1, alpha, flash, panX, panY, ph: heightPx, angle: snowAng });
     snowQuads.forEach(q => { q.material.uniforms.map.value.needsUpdate = true; q.visible = alpha > .001; });
   }
 

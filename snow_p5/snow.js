@@ -100,10 +100,12 @@ export async function createSnow({ maxH = 1280 } = {}) {
   })();
 
   // ---------- 雪の粒 ----------
-  // x, y は画面の高さを1とした位置。z: 0（遠い）〜1（近い）
+  // 大きさと速さは 画面の高さを1とした値。z: 0（遠い）〜1（近い）
   const r = rng(11);
   const flakes = [];
-  const add = (n, make) => { for (let i = 0; i < n; i++) flakes.push({ ...make(), o: r(), x: r() * 2, y: r() * 1.2 - .1, ph: r() * TAU, rot: r() * TAU, tb: r() * TAU }); };
+  // 傾けると雪の降る範囲が広がるので 粒は2倍用意して 範囲の広さに合わせて出す数を変える
+  // x, y は降る範囲の中の位置（0〜1）
+  const add = (n, make) => { for (let i = 0; i < n * 2; i++) flakes.push({ ...make(), o: r() * 2, x: r(), y: r(), ph: r() * TAU, rot: r() * TAU, tb: r() * TAU }); };
   // 遠くの粒（奥）
   add(380, () => ({ kind: 0, back: true, z: .05 + r() * .25, size: .0035 + r() * .004, vy: .035 + r() * .03, a: .35 + r() * .35,
     sway: .004 + r() * .006, sf: .5 + r() * .6, rv: 0, tv: 0, spr: dot }));
@@ -134,13 +136,20 @@ export async function createSnow({ maxH = 1280 } = {}) {
   let T = 0;
   const M = .12;   // 画面の外の余白
   // dt: 進める秒  amount: 量 0〜1  size: 大きさの倍率  alpha: 全体の濃さ  flash: チャイムの光 0〜1  pan: 画面がずれた量（px）
-  function step(dt, { amount = .8, size = 1, alpha = 1, flash = 0, panX = 0, panY = 0, pw = W, ph = H } = {}) {
+  // angle: 降る向きの傾き（ラジアン）。0で画面の下へ降る。KVの下の向きに合わせて回す
+  const base = (aspect0 => (aspect0 + 2 * M) * (1 + 2 * M));
+  function step(dt, { amount = .8, size = 1, alpha = 1, flash = 0, panX = 0, panY = 0, pw = W, ph = H, angle = 0 } = {}) {
     dt = Math.max(0, Math.min(.1, dt)); T += dt;
     // 風: 少し右へ。ゆっくり変わり ときどき弱い突風
     const gust = Math.pow(p.noise(T * .12, 3.1), 3) * 2.2;
     const wind = .012 + (p.noise(T * .05, 9.7) - .5) * .05 + gust * .025;
-    const px = panX / ph, py = panY / ph;
-    const span = aspect + 2 * M;
+    // 降る範囲: 回した画面がすっぽり入る長方形（画面の高さが1）
+    const co0 = Math.cos(angle), si0 = Math.sin(angle), ac = Math.abs(co0), as = Math.abs(si0);
+    const Dw = aspect * ac + as + 2 * M, Dh = aspect * as + ac + 2 * M;
+    const lim = amount * (Dw * Dh) / base(aspect);
+    // 画面のずれを 降る範囲の向きに直す
+    const sx = panX / ph, sy = panY / ph;
+    const px = (co0 * sx + si0 * sy) / Dw, py = (-si0 * sx + co0 * sy) / Dh;
     const cb = back.drawingContext, cf = front.drawingContext;
     cb.setTransform(1, 0, 0, 1, 0, 0); cf.setTransform(1, 0, 0, 1, 0, 0);
     cb.clearRect(0, 0, W, H); cf.clearRect(0, 0, W, H);
@@ -151,20 +160,22 @@ export async function createSnow({ maxH = 1280 } = {}) {
       f.x += px * par; f.y += py * par;
       const local = (p.noise(f.x * 1.3, f.y * 1.3, T * .15) - .5) * .05;
       const sw = Math.cos(T * f.sf * TAU * .5 + f.ph);
-      f.x += (wind * (.35 + .65 * f.z) + local + sw * f.sway * f.sf) * dt;
-      f.y += f.vy * (1 + gust * .25) * dt;
+      f.x += (wind * (.35 + .65 * f.z) + local + sw * f.sway * f.sf) * dt / Dw;
+      f.y += f.vy * (1 + gust * .25) * dt / Dh;
       f.rot += (f.rv + sw * .3 * Math.sign(f.rv || 1)) * dt; f.tb += f.tv * dt;
-      if (f.y > 1 + M) { f.y -= 1 + 2 * M; f.x = r() * span - M; }
-      if (f.y < -M) f.y += 1 + 2 * M;
-      f.x = ((f.x + M) % span + span) % span - M;
-      if (f.o > amount) continue;
+      if (f.y > 1) { f.y -= 1; f.x = r(); }
+      if (f.y < 0) f.y += 1;
+      f.x = (f.x % 1 + 1) % 1;
+      if (f.o > lim) continue;
       const c = f.back ? cb : cf;
       const s = f.size * size * H;
       let a = f.a * alpha;
-      // 画面の上と下の端で少し薄く
-      a *= Math.min(1, (f.y + M) / (M * 1.5)) * Math.min(1, (1 + M - f.y) / (M * 1.5));
+      // 降る範囲の上と下の端で少し薄く
+      a *= Math.min(1, f.y * Dh / (M * 1.5)) * Math.min(1, (1 - f.y) * Dh / (M * 1.5));
       if (a <= .003) continue;
-      const X = f.x * H, Y = f.y * H;
+      // 降る範囲の位置 → 画面の位置（画面の中心を軸に angle だけ回す）
+      const u = (f.x - .5) * Dw, v = (f.y - .5) * Dh;
+      const X = (aspect / 2 + co0 * u - si0 * v) * H, Y = (.5 + si0 * u + co0 * v) * H;
       c.globalAlpha = a;
       if (f.kind === 0 || f.kind === 3) {
         c.setTransform(1, 0, 0, 1, X, Y);
@@ -173,7 +184,7 @@ export async function createSnow({ maxH = 1280 } = {}) {
       }
       // 回りながら傾く（結晶は 横から見ると細くなる）
       const tilt = f.kind === 2 ? .2 + .8 * Math.abs(Math.cos(f.tb)) : .75 + .25 * Math.abs(Math.cos(f.tb));
-      const co = Math.cos(f.rot), si = Math.sin(f.rot);
+      const co = Math.cos(f.rot + angle), si = Math.sin(f.rot + angle);
       c.setTransform(co * tilt, si * tilt, -si, co, X, Y);
       c.drawImage(f.spr.elt, -s / 2, -s / 2, s, s);
       if (f.kind === 2) {
